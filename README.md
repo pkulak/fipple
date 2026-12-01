@@ -120,8 +120,8 @@ delay_minutes = 25
 | `name` | `Me` | Your label in the transcript and summary |
 | `transcribe_model` | `microsoft/mai-transcribe-2` | Speech-to-text model |
 | `transcribe_options` | `{ azure = { diarization = { enabled = true } } }` | Table sent as `provider.options` when transcribing each track |
-| `title_model` | `anthropic/claude-haiku-5.5` | Chat model for the title |
-| `summary_model` | `openai/gpt-6.1-sol` | Chat model for the summary |
+| `title_model` | `google/gemini-4-hydrogen` | Chat model for the title |
+| `summary_model` | `google/gemini-4-neon` | Chat model for the summary |
 | `echo_cancel` | `false` | `true` to cancel speaker echo out of your track; see [Using Speakers](#using-speakers) |
 | `on_finished` | none | Script to run on each processed meeting; see [When a Meeting Finishes](#when-a-meeting-finishes) |
 | `summary_instructions` | none | File of your own instructions for the summary model; see [Your Own Instructions](#your-own-instructions) |
