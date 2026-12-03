@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::Settings;
 
-const MAX_ATTEMPTS: u32 = 5;
+const MAX_BACKOFF: Duration = Duration::from_secs(15 * 60);
 const INITIAL_BACKOFF: Duration = Duration::from_secs(1);
 const MAX_RETRY_DELAY: Duration = Duration::from_secs(60);
 
@@ -70,7 +70,8 @@ impl<'a> OpenRouter<'a> {
         mut sleep: impl FnMut(Duration),
     ) -> Result<String> {
         let url = format!("{}/{path}", self.settings.base_url.trim_end_matches('/'));
-        for attempt in 0..MAX_ATTEMPTS {
+        let mut backoff = INITIAL_BACKOFF;
+        for attempt in 1u64.. {
             let response = self
                 .http
                 .post(&url)
@@ -88,29 +89,26 @@ impl<'a> OpenRouter<'a> {
             if status.is_success() {
                 return Ok(text);
             }
-            if attempt + 1 < MAX_ATTEMPTS && is_retryable(status) {
-                let backoff = INITIAL_BACKOFF.saturating_mul(1 << attempt);
-                let delay = retry_after
+            let delay = backoff.max(
+                retry_after
                     .or_else(|| retry_after_body(&text))
-                    .map_or(backoff, |hint| hint.max(backoff))
-                    .min(MAX_RETRY_DELAY);
-                eprintln!(
-                    "POST {url} returned {status} (attempt {}/{MAX_ATTEMPTS}); retrying in {delay:?}",
-                    attempt + 1,
-                );
-                sleep(delay);
-                continue;
-            }
-            bail!("POST {url} returned {status}: {text}");
+                    .unwrap_or_default(),
+            );
+            let delay = if status == StatusCode::TOO_MANY_REQUESTS {
+                delay
+            } else if attempt < 5
+                && (status == StatusCode::REQUEST_TIMEOUT || status.is_server_error())
+            {
+                delay.min(MAX_RETRY_DELAY)
+            } else {
+                bail!("POST {url} returned {status}: {text}");
+            };
+            eprintln!("POST {url} returned {status} (attempt {attempt}); retrying in {delay:?}");
+            sleep(delay);
+            backoff = (backoff * 2).min(MAX_BACKOFF);
         }
         unreachable!()
     }
-}
-
-fn is_retryable(status: StatusCode) -> bool {
-    status == StatusCode::TOO_MANY_REQUESTS
-        || status == StatusCode::REQUEST_TIMEOUT
-        || status.is_server_error()
 }
 
 /// Reads an upstream retry delay from OpenRouter's JSON error metadata.
@@ -144,13 +142,7 @@ fn parse_seconds(s: &str) -> Option<Duration> {
 }
 
 fn seconds_to_duration(seconds: f64) -> Option<Duration> {
-    if seconds.is_finite() && seconds >= 0.0 {
-        Some(Duration::from_secs_f64(
-            seconds.min(MAX_RETRY_DELAY.as_secs_f64()),
-        ))
-    } else {
-        None
-    }
+    Duration::try_from_secs_f64(seconds).ok()
 }
 
 #[derive(Deserialize)]
@@ -240,8 +232,10 @@ mod tests {
     }
 
     #[test]
-    fn caps_retry_after_delay() {
-        let settings = serve(vec![(429, Some("3600"), "slow down"), (200, None, "done")]);
+    fn keeps_retrying_429_at_fifteen_minutes_unless_provider_requests_longer() {
+        let mut responses = vec![(429, Some("1"), "slow down"); 12];
+        responses.extend([(429, Some("3600"), "slow down"), (200, None, "done")]);
+        let settings = serve(responses);
         let client = OpenRouter::new(&settings).unwrap();
         let mut sleeps = Vec::new();
 
@@ -249,7 +243,10 @@ mod tests {
             .post_with_sleep("chat/completions", &json!({}), |d| sleeps.push(d))
             .unwrap();
 
-        assert_eq!(sleeps, vec![MAX_RETRY_DELAY]);
+        assert_eq!(
+            sleeps,
+            [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 900, 900, 3600].map(Duration::from_secs)
+        );
     }
 
     #[test]

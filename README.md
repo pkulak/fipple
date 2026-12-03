@@ -96,6 +96,8 @@ A recording shorter than 30 seconds is taken to be a double-tapped hotkey, and i
 
 ### When Processing Fails
 
+When OpenRouter rate-limits a request, Fipple keeps retrying. The wait starts at one second and doubles up to 15 minutes, or longer if OpenRouter requests it. You can still record; later meetings wait in the queue.
+
 A folder still named only with its start time, such as `1430`, hasn't finished processing. The audio stays put, and the daemon picks the meeting up again the next time it starts. To retry sooner, run `fipple process` on the folder. Steps that already finished are skipped, so a retry doesn't pay for the same transcription twice.
 
 Each track is sent to OpenRouter in one request, which works out to a limit of about two hours and 15 minutes per meeting. Longer meetings fail with "track too long for one request".
