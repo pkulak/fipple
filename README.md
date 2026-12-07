@@ -98,7 +98,7 @@ Paths can start with `~`.
 | `api_key_command` | required | Shell command that prints your OpenRouter API key |
 | `dir` | `~/Meetings` | Where meeting folders go |
 | `name` | `Me` | Your label in the transcript and summary |
-| `transcribe_model` | `microsoft/mai-transcribe-2` | Speech-to-text model |
+| `transcribe_model` | `microsoft/mai-transcribe-2.5` | Speech-to-text model |
 | `transcribe_options` | `{ azure = { diarization = { enabled = true } } }` | Table sent as `provider.options` when transcribing each track |
 | `title_model` | `google/gemini-4-hydrogen` | Chat model for the title |
 | `summary_model` | `google/gemini-4-neon` | Chat model for the summary |

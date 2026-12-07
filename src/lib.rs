@@ -36,7 +36,7 @@ impl Settings {
             base_url: "https://openrouter.ai/api/v1".into(),
             api_key: api_key.into(),
             name: "Me".into(),
-            transcribe_model: "microsoft/mai-transcribe-2".into(),
+            transcribe_model: "microsoft/mai-transcribe-2.5".into(),
             transcribe_options: serde_json::json!({"azure": {"diarization": {"enabled": true}}}),
             title_model: "google/gemini-4-hydrogen".into(),
             summary_model: "google/gemini-4-neon".into(),
